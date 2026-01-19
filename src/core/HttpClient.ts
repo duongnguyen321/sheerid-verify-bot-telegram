@@ -2,7 +2,7 @@ import { ProxyAgent, fetch as undiciFetch } from 'undici';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { getHeaders, randomDelay, getRandomUserAgent } from './AntiDetect';
-import { REQUEST_TIMEOUT, S3_UPLOAD_TIMEOUT, SHEERID_API_URL } from '../config';
+import { REQUEST_TIMEOUT, S3_UPLOAD_TIMEOUT, SHEERID_API_URL, PYTHON_TLS_SERVICE_URL } from '../config';
 import type { SheerIDResponse } from '../types';
 
 interface RequestOptions {
@@ -20,7 +20,24 @@ function loadProxies(filePath: string): string[] {
   const proxies = content
     .split('\n')
     .map(line => line.trim())
-    .filter(line => line && !line.startsWith('#'));
+    .filter(line => line && !line.startsWith('#'))
+    .map(line => {
+        // Handle ip:port:user:pass format (common in proxy lists)
+        // Check for 3 colons
+        if (!line.includes('://') && (line.match(/:/g) || []).length === 3) {
+            const parts = line.split(':');
+            return `http://${parts[2]}:${parts[3]}@${parts[0]}:${parts[1]}`;
+        }
+        // Handle user:pass@ip:port format (no protocol)
+        if (!line.includes('://') && line.includes('@')) {
+            return `http://${line}`;
+        }
+        // Handle standard ip:port (no protocol)
+        if (!line.includes('://') && !line.includes('@')) {
+            return `http://${line}`;
+        }
+        return line;
+    });
     
   // Fisher-Yates shuffle
   for (let i = proxies.length - 1; i > 0; i--) {
@@ -124,13 +141,67 @@ export class HttpClient {
   }
   
   /**
+   * Request via Python TLS Service
+   */
+  private async requestViaPythonService<T>(
+    method: string,
+    url: string,
+    headers: Record<string, string>,
+    body?: string
+  ): Promise<{ data: T; status: number; url: string }> {
+    try {
+      const proxy = this.activeProxy || this.proxies[this.currentProxyIndex];
+      
+      const payload = {
+        method,
+        url,
+        headers,
+        body: body ? JSON.parse(body) : undefined,
+        proxy,
+        timeout: 60
+      };
+
+      const response = await undiciFetch(`${PYTHON_TLS_SERVICE_URL}/request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`Python service check failed: ${response.status}`);
+      }
+
+      const result = await response.json() as any;
+      
+      // Parse data if it's a string that looks like JSON
+      let responseData = result.data;
+      if (typeof responseData === 'string') {
+        try {
+          responseData = JSON.parse(responseData);
+        } catch {}
+      }
+
+      return {
+        data: responseData as T,
+        status: result.status,
+        url: result.url || url
+      };
+    } catch (error) {
+       console.log(`     ⚠️ Python TLS service failed, falling back to Node: ${error}`);
+       throw error; // Let the caller decide to fallback or fail
+    }
+  }
+
+  /**
    * Make a request to the SheerID API
    */
   async request<T = SheerIDResponse>(
     method: string,
     endpoint: string,
     body?: Record<string, unknown>
-  ): Promise<{ data: T; status: number }> {
+  ): Promise<{ data: T; status: number; url: string }> {
     await randomDelay();
     
     const url = endpoint.startsWith('http') 
@@ -140,6 +211,23 @@ export class HttpClient {
     // Pass consistent userAgent
     const headers = getHeaders({ forSheerID: true, userAgent: this.userAgent });
     const proxyAgent = this.createProxyAgent();
+    
+    // Check if we should use Python service (e.g. for verification steps)
+    // We use it for POST/PUT requests to verification endpoints usually
+    const usePythonService = true; // Force ON for now to test, or use config
+
+    if (usePythonService) {
+        try {
+            return await this.requestViaPythonService<T>(
+                method, 
+                url, 
+                headers as Record<string, string>, 
+                body ? JSON.stringify(body) : undefined
+            );
+        } catch (e) {
+            // Fallback to normal flow below
+        }
+    }
     
     const fetchOptions: Parameters<typeof undiciFetch>[1] = {
       method,
@@ -155,17 +243,17 @@ export class HttpClient {
     try {
       const response = await undiciFetch(url, fetchOptions);
       
+      const text = await response.text();
+      
       let data: T;
       try {
-        data = await response.json() as T;
+        data = JSON.parse(text) as T;
       } catch {
-        // If JSON fails, return object with _text (and cast as T if possible or careful)
-        // If T is specific, this might be unsafe, but valid for most usage.
-        const text = await response.text();
+        // If JSON parse fails, return the raw text wrapped
         data = { _text: text } as unknown as T;
       }
       
-      return { data, status: response.status };
+      return { data, status: response.status, url: response.url };
     } catch (error) {
       throw new Error(`Request failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -174,7 +262,7 @@ export class HttpClient {
   /**
    * GET request
    */
-  async get(endpoint: string): Promise<{ data: SheerIDResponse; status: number }> {
+  async get(endpoint: string): Promise<{ data: SheerIDResponse; status: number; url: string }> {
     return this.request<SheerIDResponse>('GET', endpoint);
   }
   

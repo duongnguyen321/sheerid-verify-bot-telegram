@@ -1,0 +1,4 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+curl-cffi>=0.7.3
+pydantic>=2.9.0

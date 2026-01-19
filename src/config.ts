@@ -1,6 +1,7 @@
 // ============ SheerID API Configuration ============
 
 export const SHEERID_API_URL = 'https://services.sheerid.com/rest/v2';
+export const PYTHON_TLS_SERVICE_URL = 'http://127.0.0.1:8000';
 export const SHEERID_BASE_URL = 'https://services.sheerid.com';
 
 // Program IDs for different services

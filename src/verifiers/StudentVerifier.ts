@@ -176,9 +176,12 @@ export class StudentVerifier extends BaseVerifier {
       }
       
       // Step 3: Skip SSO if needed
-      if (currentStep === VERIFICATION_STEPS.sso) {
+      if (currentStep === VERIFICATION_STEPS.sso || currentStep === VERIFICATION_STEPS.collectStudentPersonalInfo) {
         console.log('   ▶ Step 3/4: Skipping SSO...');
         await this.skipSSO();
+        
+        // Refresh current step
+        currentStep = await this.getCurrentStep();
       }
       
       // Step 4: Upload document

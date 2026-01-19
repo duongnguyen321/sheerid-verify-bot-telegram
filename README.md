@@ -27,6 +27,7 @@ A powerful, modular Telegram bot for automating Student, Teacher, and Military v
 ## 🛠️ Prerequisites
 
 - **[Bun](https://bun.sh/)** (v1.0 or higher)
+- **Python 3.10+** (For TLS Fingerprint Service)
 - **Telegram Bot Token** (from [@BotFather](https://t.me/BotFather))
 - **Proxies** (Recommended): Residential proxies for `proxies.txt`.
 
@@ -39,7 +40,23 @@ A powerful, modular Telegram bot for automating Student, Teacher, and Military v
    bun install
    ```
 
-2. **Configure Environment**
+2. **Setup Python TLS Service (Required for Anti-Detect)**
+   The bot uses a Python microservice to spoof Chrome TLS fingerprints.
+   ```bash
+   cd python_service
+   
+   # Create and activate virtual environment (Recommended)
+   python3 -m venv venv
+   source venv/bin/activate
+   
+   # Install dependencies
+   pip install -r requirements.txt
+   
+   # Run the server
+   python3 -m uvicorn tls_server:app --port 8000
+   ```
+
+3. **Configure Environment**
    Create a `.env` file in the root directory:
    ```env
    # Required
@@ -163,3 +180,20 @@ by_ts/
 ## 🤝 Contributing
 
 This project is for educational purposes. Pull requests are welcome to add new verifiers or improve success rates.
+
+---
+
+## ❓ Troubleshooting
+
+### Python `externally-managed-environment` Error
+If you see this error when installing requirements:
+```text
+error: externally-managed-environment
+× This environment is externally managed
+```
+It means your OS requires a virtual environment. The **Quick Start** guide uses `venv` to handle this. Ensure you run:
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
