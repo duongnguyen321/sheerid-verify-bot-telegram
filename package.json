@@ -1,0 +1,32 @@
+{
+  "name": "sheerid-verification-service",
+  "version": "1.0.0",
+  "description": "SheerID Verification Service for Telegram Bot Integration",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "build": "bun build src/index.ts --outdir dist --target bun",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.55",
+    "grammy": "^1.24.0",
+    "undici": "^6.21.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/uuid": "^10.0.0",
+    "typescript": "^5.6.0"
+  },
+  "keywords": [
+    "sheerid",
+    "verification",
+    "telegram",
+    "bot"
+  ],
+  "author": "duonguyen321",
+  "license": "MIT"
+}
