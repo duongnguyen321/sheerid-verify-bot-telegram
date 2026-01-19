@@ -1,3 +1,5 @@
+**IMPORTANT: Clone from https://github.com/ThanhNguyxn/SheerID-Verification-Tool**
+**Thank bro ThanhNguyxn. You are the best**
 # 🎓 SheerID Verification Bot (TypeScript)
 
 A powerful, modular Telegram bot for automating Student, Teacher, and Military verifications via SheerID. Built with **TypeScript**, **Grammy**, and **Bun**.
