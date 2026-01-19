@@ -149,13 +149,38 @@ export class StudentVerifier extends BaseVerifier {
         
         if (status !== 200) {
           this.statsCallback?.(this.organization.name, false);
+          
+          // Log which org caused the error
+          const errorIds = data.errorIds || [];
           console.log(`     ❗ Response body: ${JSON.stringify(data, null, 2)}`);
-          return { success: false, error: `Submit failed: HTTP ${status}` };
+          
+          if (errorIds.includes('invalidOrganization')) {
+            console.log(`     ❌ INVALID ORGANIZATION: ${this.organization.name} (ID: ${this.organization.id})`);
+            console.log(`        This usually means the proxy IP is not in the correct country for this school.`);
+          }
+          
+          return { 
+            success: false, 
+            error: `Submit failed: HTTP ${status}${errorIds.length ? ` [${errorIds.join(', ')}]` : ''} - School: ${this.organization.name}`,
+            student: `${firstName} ${lastName}`,
+            email,
+            school: this.organization.name,
+            document: doc,
+            verificationLink: `https://services.sheerid.com/verify/${this.programId || PROGRAM_IDS[this.target]}/?verificationId=${this.verificationId}`,
+          };
         }
         
         if (data.currentStep === VERIFICATION_STEPS.error) {
           this.statsCallback?.(this.organization.name, false);
-          return { success: false, error: `Error: ${data.errorIds?.join(', ')}` };
+          return { 
+            success: false, 
+            error: `Error: ${data.errorIds?.join(', ')} - School: ${this.organization.name}`,
+            student: `${firstName} ${lastName}`,
+            email,
+            school: this.organization.name,
+            document: doc,
+            verificationLink: `https://services.sheerid.com/verify/${this.programId || PROGRAM_IDS[this.target]}/?verificationId=${this.verificationId}`,
+          };
         }
         
         currentStep = data.currentStep || '';

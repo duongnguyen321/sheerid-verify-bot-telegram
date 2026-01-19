@@ -27,12 +27,29 @@ async def health_check():
 
 @app.post("/request")
 async def proxy_request(req: ProxyRequest):
-    logger.info(f"Adding request: {req.method} {req.url}")
+    logger.info(f"Incoming request: {req.method} {req.url}")
+    
+    # Try with proxy first, then fallback to direct
+    use_proxy = req.proxy is not None
+    attempt = 0
+    max_attempts = 2 if use_proxy else 1
+    
+    while attempt < max_attempts:
+        attempt += 1
+        try:
+            return await _do_request(req, use_proxy=(use_proxy and attempt == 1))
+        except Exception as e:
+            if attempt == 1 and use_proxy:
+                logger.warning(f"Proxy failed, retrying without proxy: {str(e)}")
+                continue
+            raise
+
+async def _do_request(req: ProxyRequest, use_proxy: bool = True):
     
     try:
         # Prepare proxies
         proxies = None
-        if req.proxy:
+        if use_proxy and req.proxy:
             # Ensure scheme exists
             proxy_url = req.proxy
             if "://" not in proxy_url:

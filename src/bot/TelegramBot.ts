@@ -77,6 +77,15 @@ export class TelegramBot {
              `Please generate a new link and try again.`;
     }
     
+    if (error.includes('invalidOrganization')) {
+      return `⚠️ *Invalid Organization Error*\n\n` +
+             `The selected school was rejected (likely due to VPN/Proxy geo-location).\n\n` +
+             `💡 *Solutions:*\n` +
+             `1. Use a **US residential proxy** for Gemini/Spotify/YouTube\n` +
+             `2. Use a **Netherlands proxy** for Perplexity\n` +
+             `3. Try again - a different random school may work`;
+    }
+    
     return `❌ *Verification Failed*\n\n${error}`;
   }
 
@@ -134,6 +143,40 @@ export class TelegramBot {
         msg += `🚀 *AUTO-PASS!* No document review needed!\n`;
     } else {
         msg += `⏳ Wait 24-48 hours for manual review.\n`;
+    }
+
+    await ctx.reply(msg, { parse_mode: 'Markdown' });
+  }
+
+  /**
+   * Send failure response with available info (student, school, document, link)
+   */
+  private async sendFailureResponse(ctx: Context, result: any, serviceType: string = 'general'): Promise<void> {
+    // Send document if available (helps user see what was generated)
+    if (result.document) {
+      try {
+        const inputFile = new InputFile(result.document, 'failed_verification_document.png');
+        await ctx.replyWithPhoto(inputFile, { caption: '📄 Generated Document (Failed Verification)' });
+      } catch (e) {
+        // Silently fail if photo can't be sent
+      }
+    }
+
+    // Build error message with available info
+    let msg = this.getFriendlyErrorMessage(result.error || 'Unknown error') + '\n\n';
+    
+    if (result.student) {
+      msg += `👤 *Student:* ${result.student}\n`;
+    }
+    if (result.email) {
+      msg += `📧 *Email:* ${result.email}\n`;
+    }
+    if (result.school) {
+      msg += `🏫 *School:* ${result.school}\n`;
+    }
+    if (result.verificationLink) {
+      msg += `\n🔗 *Link:*\n\`${result.verificationLink}\`\n`;
+      msg += `\n_You can try opening this link manually in a browser with a good VPN._`;
     }
 
     await ctx.reply(msg, { parse_mode: 'Markdown' });
@@ -223,7 +266,7 @@ export class TelegramBot {
         if (result.success) {
           await this.sendSuccessResponse(ctx, result, 'spotify');
         } else {
-          await ctx.reply(this.getFriendlyErrorMessage(result.error || 'Unknown error'), { parse_mode: 'Markdown' });
+          await this.sendFailureResponse(ctx, result, 'spotify');
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -250,7 +293,7 @@ export class TelegramBot {
         if (result.success) {
           await this.sendSuccessResponse(ctx, result, 'youtube');
         } else {
-          await ctx.reply(this.getFriendlyErrorMessage(result.error || 'Unknown error'), { parse_mode: 'Markdown' });
+          await this.sendFailureResponse(ctx, result, 'youtube');
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -277,7 +320,7 @@ export class TelegramBot {
         if (result.success) {
           await this.sendSuccessResponse(ctx, result, 'gemini');
         } else {
-          await ctx.reply(this.getFriendlyErrorMessage(result.error || 'Unknown error'), { parse_mode: 'Markdown' });
+          await this.sendFailureResponse(ctx, result, 'gemini');
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
