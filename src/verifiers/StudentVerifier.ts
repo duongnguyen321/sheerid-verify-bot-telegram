@@ -104,7 +104,8 @@ export class StudentVerifier extends BaseVerifier {
           firstName, 
           lastName, 
           school: this.organization.name,
-          dob, 
+          dob,
+          universityId: this.organization.id,
         });
         fileName = 'transcript.png';
       } else {

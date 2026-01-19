@@ -1,35 +1,8 @@
 /**
- * Name generation data for realistic identity creation
+ * Name generation using Faker for unlimited unique names
  */
 
-export const FIRST_NAMES = [
-  // Male names
-  'James', 'John', 'Robert', 'Michael', 'William', 'David', 'Richard', 'Joseph',
-  'Thomas', 'Christopher', 'Charles', 'Daniel', 'Matthew', 'Anthony', 'Mark',
-  'Donald', 'Steven', 'Andrew', 'Paul', 'Joshua', 'Kenneth', 'Kevin', 'Brian',
-  'George', 'Timothy', 'Ronald', 'Edward', 'Jason', 'Jeffrey', 'Ryan',
-  'Jacob', 'Nicholas', 'Eric', 'Jonathan', 'Stephen', 'Larry', 'Justin', 'Scott',
-  'Brandon', 'Benjamin', 'Samuel', 'Raymond', 'Gregory', 'Frank', 'Alexander',
-  // Female names
-  'Mary', 'Patricia', 'Jennifer', 'Linda', 'Elizabeth', 'Barbara', 'Susan',
-  'Jessica', 'Sarah', 'Karen', 'Lisa', 'Nancy', 'Betty', 'Margaret', 'Sandra',
-  'Ashley', 'Kimberly', 'Emily', 'Donna', 'Michelle', 'Dorothy', 'Carol',
-  'Amanda', 'Melissa', 'Deborah', 'Stephanie', 'Rebecca', 'Sharon', 'Laura',
-  'Emma', 'Olivia', 'Ava', 'Isabella', 'Sophia', 'Mia', 'Charlotte', 'Amelia',
-  'Harper', 'Evelyn', 'Abigail', 'Ella', 'Scarlett', 'Grace', 'Victoria', 'Riley',
-];
-
-export const LAST_NAMES = [
-  'Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis',
-  'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson',
-  'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin', 'Lee', 'Perez', 'Thompson',
-  'White', 'Harris', 'Sanchez', 'Clark', 'Ramirez', 'Lewis', 'Robinson', 'Walker',
-  'Young', 'Allen', 'King', 'Wright', 'Scott', 'Torres', 'Nguyen', 'Hill',
-  'Flores', 'Green', 'Adams', 'Nelson', 'Baker', 'Hall', 'Rivera', 'Campbell',
-  'Mitchell', 'Carter', 'Roberts', 'Turner', 'Phillips', 'Evans', 'Parker', 'Edwards',
-  'Collins', 'Stewart', 'Morris', 'Murphy', 'Cook', 'Rogers', 'Morgan', 'Peterson',
-  'Cooper', 'Reed', 'Bailey', 'Bell', 'Gomez', 'Kelly', 'Howard', 'Ward',
-];
+import { faker } from '@faker-js/faker';
 
 export const EMAIL_DOMAINS = [
   'gmail.com',
@@ -39,12 +12,13 @@ export const EMAIL_DOMAINS = [
 ];
 
 /**
- * Generate a random first and last name
+ * Generate a random first and last name using Faker
  */
 export function generateName(): { firstName: string; lastName: string } {
-  const firstName = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
-  const lastName = LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)];
-  return { firstName, lastName };
+  return {
+    firstName: faker.person.firstName(),
+    lastName: faker.person.lastName(),
+  };
 }
 
 /**
@@ -73,7 +47,10 @@ export function generatePersonalEmail(firstName: string, lastName: string): stri
  * Generate birth date for student (18-24 years old)
  */
 export function generateStudentBirthDate(): string {
-  const year = 2000 + Math.floor(Math.random() * 7); // 2000-2006
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 24;
+  const maxYear = currentYear - 18;
+  const year = minYear + Math.floor(Math.random() * (maxYear - minYear + 1));
   const month = Math.floor(Math.random() * 12) + 1;
   const day = Math.floor(Math.random() * 28) + 1;
   return `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
@@ -83,7 +60,10 @@ export function generateStudentBirthDate(): string {
  * Generate birth date for teacher (25-55 years old)
  */
 export function generateTeacherBirthDate(): string {
-  const year = 1970 + Math.floor(Math.random() * 31); // 1970-2000
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 55;
+  const maxYear = currentYear - 25;
+  const year = minYear + Math.floor(Math.random() * (maxYear - minYear + 1));
   const month = Math.floor(Math.random() * 12) + 1;
   const day = Math.floor(Math.random() * 28) + 1;
   return `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;

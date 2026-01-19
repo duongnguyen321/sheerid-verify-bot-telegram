@@ -1,4 +1,7 @@
 import { DOCUMENT_SIZES, COLORS } from '../config';
+import { getRandomCourses, calculateGPA } from '../data/courses';
+import { getRandomMajor } from '../data/majors';
+import { generateStudentIdNumber } from '../data/universityIds';
 
 /**
  * Document Generator using Canvas API
@@ -22,6 +25,7 @@ interface TranscriptOptions {
   school: string;
   dob: string;
   gpa?: string;
+  universityId?: number;
 }
 
 interface TeacherBadgeOptions {
@@ -169,8 +173,25 @@ export async function generateStudentId(options: StudentIdOptions): Promise<Buff
 export async function generateTranscript(options: TranscriptOptions): Promise<Buffer> {
   const { firstName, lastName, school, dob } = options;
   const { width, height } = DOCUMENT_SIZES.transcript;
-  const studentId = Math.floor(Math.random() * 90000000) + 10000000;
-  const gpa = options.gpa || '3.85';
+  
+  // Generate random courses and calculate GPA
+  const courses = getRandomCourses(6);
+  const calculatedGPA = calculateGPA(courses);
+  const gpa = options.gpa || calculatedGPA.toFixed(2);
+  
+  // Generate university-specific student ID
+  const studentId = options.universityId 
+    ? generateStudentIdNumber(options.universityId, firstName, lastName)
+    : Math.floor(Math.random() * 90000000) + 10000000;
+  
+  // Get random major
+  const major = getRandomMajor();
+  
+  // Dynamic semester based on current date
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
+  const semester = currentMonth >= 0 && currentMonth <= 5 ? 'SPRING' : 'FALL';
+  const academicYear = semester === 'SPRING' ? currentYear : currentYear;
   
   try {
     const { createCanvas } = await import('@napi-rs/canvas');
@@ -217,7 +238,13 @@ export async function generateTranscript(options: TranscriptOptions): Promise<Bu
     ctx.fillStyle = '#006400';
     ctx.font = 'bold 16px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText('CURRENT STATUS: ENROLLED (SPRING 2025)', width / 2, 246);
+    ctx.fillText(`CURRENT STATUS: ENROLLED (${semester} ${academicYear})`, width / 2, 246);
+    
+    // Major
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 16px Arial';
+    ctx.fillText(`Major: ${major}`, 50, 278);
     
     // Courses header
     const tableY = 290;
@@ -235,22 +262,14 @@ export async function generateTranscript(options: TranscriptOptions): Promise<Bu
     ctx.lineTo(width - 50, tableY + 10);
     ctx.stroke();
     
-    // Courses
-    const courses = [
-      ['CS 101', 'Intro to Computer Science', '4.0', 'A'],
-      ['MATH 201', 'Calculus I', '3.0', 'A-'],
-      ['ENG 102', 'Academic Writing', '3.0', 'B+'],
-      ['PHYS 150', 'Physics for Engineers', '4.0', 'A'],
-      ['HIST 110', 'World History', '3.0', 'A'],
-    ];
-    
+    // Courses (using randomly generated courses)
     ctx.font = '16px Arial';
     let courseY = tableY + 40;
-    for (const [code, title, credits, grade] of courses) {
-      ctx.fillText(code, 50, courseY);
-      ctx.fillText(title, 200, courseY);
-      ctx.fillText(credits, 600, courseY);
-      ctx.fillText(grade, 700, courseY);
+    for (const course of courses) {
+      ctx.fillText(course.code, 50, courseY);
+      ctx.fillText(course.name, 200, courseY);
+      ctx.fillText(String(course.credits), 600, courseY);
+      ctx.fillText(course.grade, 700, courseY);
       courseY += 30;
     }
     

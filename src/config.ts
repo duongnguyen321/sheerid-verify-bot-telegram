@@ -19,8 +19,8 @@ export const PROGRAM_IDS = {
 
 export const MIN_DELAY = 300;  // ms
 export const MAX_DELAY = 800;  // ms
-export const REQUEST_TIMEOUT = 30000;  // 30 seconds
-export const S3_UPLOAD_TIMEOUT = 60000;  // 60 seconds
+export const REQUEST_TIMEOUT = 15000;  // 15 seconds
+export const S3_UPLOAD_TIMEOUT = 15000;  // 15 seconds
 
 // ============ Document Dimensions ============
 

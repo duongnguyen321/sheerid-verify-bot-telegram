@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { getHeaders, randomDelay, getRandomUserAgent } from './AntiDetect';
 import { REQUEST_TIMEOUT, S3_UPLOAD_TIMEOUT, SHEERID_API_URL, PYTHON_TLS_SERVICE_URL } from '../config';
+import { getProxyManager } from './ProxyManager';
 import type { SheerIDResponse } from '../types';
 
 interface RequestOptions {
@@ -147,19 +148,25 @@ export class HttpClient {
     method: string,
     url: string,
     headers: Record<string, string>,
-    body?: string
+    body?: string,
+    proxy?: string | null
   ): Promise<{ data: T; status: number; url: string }> {
     try {
-      const proxy = this.activeProxy || this.proxies[this.currentProxyIndex];
+      // Use provided proxy, or fall back to active proxy
+      const proxyToUse = proxy || this.activeProxy;
       
       const payload = {
         method,
         url,
         headers,
         body: body ? JSON.parse(body) : undefined,
-        proxy,
-        timeout: 60
+        proxy: proxyToUse,
+        timeout: 15
       };
+      
+      // Log that we're using Python service
+      const maskedProxy = proxyToUse ? proxyToUse.replace(/:[^:@]+@/, ':****@') : 'none';
+      console.log(`     🐍 Python TLS Service: ${method} ${url.slice(0, 50)}... (proxy: ${maskedProxy})`);
 
       const response = await undiciFetch(`${PYTHON_TLS_SERVICE_URL}/request`, {
         method: 'POST',
@@ -213,20 +220,50 @@ export class HttpClient {
     const proxyAgent = this.createProxyAgent();
     
     // Check if we should use Python service (e.g. for verification steps)
-    // We use it for POST/PUT requests to verification endpoints usually
-    const usePythonService = true; // Force ON for now to test, or use config
-
-    if (usePythonService) {
-        try {
-            return await this.requestViaPythonService<T>(
-                method, 
-                url, 
-                headers as Record<string, string>, 
-                body ? JSON.stringify(body) : undefined
-            );
-        } catch (e) {
-            // Fallback to normal flow below
+    // 3-Stage Retry: 1) with proxy 2) different proxy 3) direct
+    const proxyManager = getProxyManager();
+    const maxAttempts = 3;
+    
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      let currentProxy: string | null = null;
+      
+      if (attempt === 1) {
+        currentProxy = this.activeProxy || proxyManager.getHealthyProxy();
+      } else if (attempt === 2) {
+        currentProxy = proxyManager.getDifferentProxy(this.activeProxy || '');
+        if (currentProxy) {
+          console.log(`     🔄 Retry ${attempt}/3: Using different proxy`);
         }
+      } else {
+        console.log(`     🔄 Retry ${attempt}/3: Direct connection (no proxy)`);
+        currentProxy = null;
+      }
+      
+      try {
+        const result = await this.requestViaPythonService<T>(
+          method, 
+          url, 
+          headers as Record<string, string>, 
+          body ? JSON.stringify(body) : undefined,
+          currentProxy
+        );
+        
+        // Mark success if we used a proxy
+        if (currentProxy) {
+          proxyManager.markSuccess(currentProxy, 0);
+        }
+        
+        return result;
+      } catch (e) {
+        // Mark failure if we used a proxy
+        if (currentProxy) {
+          proxyManager.markFailed(currentProxy);
+        }
+        
+        if (attempt === maxAttempts) {
+          console.log(`     ⚠️ All ${maxAttempts} attempts failed, trying undici fallback`);
+        }
+      }
     }
     
     const fetchOptions: Parameters<typeof undiciFetch>[1] = {

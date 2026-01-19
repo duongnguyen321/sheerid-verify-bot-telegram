@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@faker-js/faker": "^10.2.0",
     "@napi-rs/canvas": "^0.1.55",
     "grammy": "^1.24.0",
     "undici": "^6.21.0",
